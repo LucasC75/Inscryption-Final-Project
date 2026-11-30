@@ -1,9 +1,13 @@
+/*
+ * battle.h
+ * Stack and queue functions, the scale, and the function that runs a battle.
+ */
 #ifndef BATTLE_H
 #define BATTLE_H
 
 #include "card.h"
 
-#define MAX_SCORE 5
+#define MAX_SCORE 5   /* scale reaches +5 = win, -5 = lose */
 
 /* Stack (decks) */
 void  push(Node **top, MCard card);

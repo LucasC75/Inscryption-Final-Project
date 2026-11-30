@@ -1,3 +1,8 @@
+/*
+ * card.h
+ * The MCard structure, sigil numbers, the linked-list types used for the
+ * deck stack and the card queue, and all card function declarations.
+ */
 #ifndef CARD_H
 #define CARD_H
 
@@ -5,8 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_CARDS 40
-#define NAME_LEN  32
+#define MAX_CARDS 40   /* most cards card_definitions.txt can hold */
+#define NAME_LEN  32   /* longest card name + 1 */
 
 /* Sigil numbers used in card_definitions.txt */
 enum {
@@ -27,9 +32,9 @@ enum {
 
 typedef struct {
     char name[NAME_LEN];
-    int  health;
-    int  attack;
-    int  sigil;
+    int  health;          /* 0 or less = dead / empty lane       */
+    int  attack;          /* damage dealt each attack            */
+    int  sigil;           /* one of the SIG_ numbers above       */
     int  cost;            /* blood needed to play the card */
 } MCard;
 

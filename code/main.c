@@ -1,8 +1,17 @@
+/*
+ * main.c
+ * Program start: loads the cards, shows the main menu and starts battles.
+ *   main.c   - menu and game loop
+ *   card.c   - card loading, display, validation, sigil effects
+ *   player.c - deck building, hand, drawing, sacrificing and playing cards
+ *   battle.c - stack, queue, board, combat, scale and winner
+ */
 #include <time.h>
 #include "card.h"
 #include "player.h"
 #include "battle.h"
 
+/* Prints the rules (main menu option 2). */
 static void howToPlay(void)
 {
     printf("HOW TO PLAY\n"
@@ -25,8 +34,10 @@ int main(void)
 {
     int running = 1;
 
+    /* Seed the random numbers so every game is different */
     srand((unsigned)time(NULL));
 
+    /* Load the cards from the code folder or the project folder */
     if (loadCards("card_definitions.txt") <= 0 &&
         loadCards("code/card_definitions.txt") <= 0) {
         printf("Error: could not load card_definitions.txt\n");
@@ -35,6 +46,7 @@ int main(void)
 
     printf("WELCOME TO INSCRYPTION\n----------------------\n");
 
+    /* Main menu loop: runs until the player chooses Quit */
     while (running) {
         int choice = readInt("\n1.Play  2.How to play  3.Card list  4.Quit\n> ", 1, 4);
 

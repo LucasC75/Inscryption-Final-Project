@@ -1,7 +1,17 @@
+/*
+ * player.c
+ * Everything the human player does:
+ *   - reading menu input
+ *   - building the deck (rarity rolls + rerolls) and setting up the player
+ *   - managing the hand
+ *   - drawing cards from the main deck or squirrel deck
+ *   - choosing a card, sacrificing for blood and placing it on the board
+ */
 #include "player.h"
-#include "battle.h"
+#include "battle.h"   /* push / pop for the deck stacks */
 
-/* Reads a whole number between min and max. Quits cleanly on end of input. */
+/* Reads a whole number between min and max. Keeps asking on bad input.
+   Quits cleanly on end of input so the program can't loop forever. */
 int readInt(const char *prompt, int min, int max)
 {
     int value, c, ok;
@@ -9,8 +19,12 @@ int readInt(const char *prompt, int min, int max)
     while (1) {
         printf("%s", prompt);
         ok = scanf("%d", &value);
+
+        /* Throw away the rest of the line (including any letters typed) */
         while ((c = getchar()) != '\n' && c != EOF)
-            ;                                   /* discard rest of line */
+            ;
+
+        /* No more input at all: exit the program */
         if (ok == EOF || (ok != 1 && c == EOF)) {
             printf("\nGoodbye!\n");
             exit(0);
@@ -27,7 +41,7 @@ int readInt(const char *prompt, int min, int max)
    50% common (0), 30% uncommon (1), 15% rare (2), 5% epic (3-4). */
 MCard rollCard(void)
 {
-    int rare = rand() % 100;
+    int rare = rand() % 100;   /* 0..99 */
 
     if (rare < 50) return randomCard(0, 0);
     if (rare < 80) return randomCard(1, 1);
@@ -35,12 +49,14 @@ MCard rollCard(void)
     return randomCard(3, 4);
 }
 
+/* Rarity label for a card, based on its blood cost (0-4). */
 static const char *rarityName(MCard c)
 {
     const char *names[] = {"Common", "Uncommon", "Rare", "Epic", "Epic"};
     return names[c.cost];
 }
 
+/* Prints the deck being built, numbered 1-12, with each card's rarity. */
 static void showDeck(const MCard deck[])
 {
     printf("\n--- YOUR DECK ---\n");
@@ -57,9 +73,11 @@ void buildDeck(Player *p)
     MCard deck[DECK_SIZE];
     int rerolls = MAX_REROLLS;
 
+    /* Roll every slot once */
     for (int i = 0; i < DECK_SIZE; i++)
         deck[i] = rollCard();
 
+    /* Reroll loop: ends when rerolls run out or the player enters 0 */
     while (rerolls > 0) {
         int slot;
 
@@ -76,10 +94,13 @@ void buildDeck(Player *p)
     }
     showDeck(deck);
 
+    /* Move the finished deck onto the stack (draws come off the top) */
     for (int i = 0; i < DECK_SIZE; i++)
         push(&p->deck, deck[i]);
 }
 
+/* Sets up a new player: empty board, built deck, squirrel deck
+   and a starting hand. */
 void initPlayer(Player *p)
 {
     MCard squirrel = findCard("Squirrel");
@@ -88,7 +109,7 @@ void initPlayer(Player *p)
     p->squirrels = NULL;
     p->handSize = 0;
     for (int i = 0; i < LANES; i++)
-        p->board[i] = (MCard){"", 0, 0, 0, 0};
+        p->board[i] = (MCard){"", 0, 0, 0, 0};   /* empty lane */
 
     buildDeck(p);
     for (int i = 0; i < SQUIRREL_COUNT; i++)
@@ -100,6 +121,7 @@ void initPlayer(Player *p)
     addToHand(p, pop(&p->squirrels));
 }
 
+/* Frees the memory used by both deck stacks after a battle. */
 void freePlayer(Player *p)
 {
     freeStack(&p->deck);
@@ -109,6 +131,7 @@ void freePlayer(Player *p)
 
 /*============================ HAND MANAGEMENT ==========================*/
 
+/* Adds a card to the hand. If the hand is full the card is lost. */
 void addToHand(Player *p, MCard c)
 {
     if (p->handSize >= MAX_HAND) {
@@ -118,6 +141,7 @@ void addToHand(Player *p, MCard c)
     p->hand[p->handSize++] = c;
 }
 
+/* Takes the card at 'index' out of the hand, shifting the rest left. */
 MCard removeFromHand(Player *p, int index)
 {
     MCard c = p->hand[index];
@@ -127,6 +151,7 @@ MCard removeFromHand(Player *p, int index)
     return c;
 }
 
+/* Prints the hand, numbered from 1. */
 void displayHand(const Player *p)
 {
     printf("--- YOUR HAND ---\n");
@@ -140,6 +165,8 @@ void displayHand(const Player *p)
 
 /*============================ DECK MANAGEMENT ==========================*/
 
+/* Start-of-turn draw. The player picks a deck; if one deck is empty
+   the other is used automatically. */
 void drawPhase(Player *p)
 {
     int deckEmpty = isEmptyStack(p->deck);
@@ -166,7 +193,7 @@ void drawPhase(Player *p)
 
 /*============================ CARD SELECTION ===========================*/
 
-/* Returns the hand index chosen, or -1 to cancel. */
+/* Shows the hand and asks for a card. Returns its index, or -1 to cancel. */
 int selectCard(const Player *p)
 {
     displayHand(p);
@@ -175,6 +202,7 @@ int selectCard(const Player *p)
     return readInt("Choose a card (0 to cancel): ", 0, p->handSize) - 1;
 }
 
+/* Returns 1 if at least one of the player's lanes is empty. */
 static int hasEmptyLane(const Player *p)
 {
     for (int i = 0; i < LANES; i++)
@@ -187,7 +215,7 @@ static int hasEmptyLane(const Player *p)
 void playCard(Player *p)
 {
     int idx = selectCard(p);
-    int marked[LANES] = {0};
+    int marked[LANES] = {0};   /* lanes chosen as sacrifices */
     int blood = 0, got = 0, lane;
     MCard c;
 
@@ -195,6 +223,7 @@ void playCard(Player *p)
         return;
     c = p->hand[idx];
 
+    /* Check the board has enough blood before asking for sacrifices */
     for (int i = 0; i < LANES; i++)
         if (!isEmptySlot(p->board[i]))
             blood += bloodValue(p->board[i]);
@@ -209,7 +238,8 @@ void playCard(Player *p)
         return;
     }
 
-    /* Pick sacrifices (nothing is removed until the cost is paid) */
+    /* Pick sacrifices (nothing is removed until the cost is paid,
+       so cancelling with 0 leaves the board unchanged) */
     while (got < c.cost) {
         printf("Blood %d/%d. ", got, c.cost);
         lane = readInt("Sacrifice the card in lane (1-4, 0 to cancel): ", 0, LANES) - 1;
@@ -223,6 +253,7 @@ void playCard(Player *p)
         got += bloodValue(p->board[lane]);
     }
 
+    /* Remove the sacrificed cards (Many Lives cards stay on the board) */
     for (int i = 0; i < LANES; i++) {
         if (!marked[i])
             continue;
@@ -239,6 +270,7 @@ void playCard(Player *p)
         return;
     }
 
+    /* Ask for an empty lane to place the card in */
     do {
         lane = readInt("Place it in lane (1-4): ", 1, LANES) - 1;
         if (!isEmptySlot(p->board[lane]))
@@ -248,6 +280,7 @@ void playCard(Player *p)
     p->board[lane] = removeFromHand(p, idx);
     printf("You played %s in lane %d.\n", c.name, lane + 1);
 
+    /* Sigils that trigger when the card is played */
     if (c.sigil == SIG_MYSTERY) {
         printf("Mystery: all your cards gain +1 health.\n");
         mysteryBonus(p->board, LANES);
