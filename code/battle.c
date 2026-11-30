@@ -245,9 +245,9 @@ static void opponentPlace(MCard opp[], Queue *q, int count, int maxCost)
         lane = lanes[rand() % n];
         opp[lane] = dequeue(q);
         printf("Opponent plays %s in lane %d.\n", opp[lane].name, lane + 1);
-        if (opp[lane].sigil == SIG_MYSTERY) {
-            printf("Mystery: all opponent cards gain +1 health.\n");
-            mysteryBonus(opp, LANES);
+        if (opp[lane].sigil == SIG_MORAL) {
+            printf("Moral: all opponent cards gain +1 health.\n");
+            moralBonus(opp, LANES);
         }
     }
 }

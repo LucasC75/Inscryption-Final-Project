@@ -281,9 +281,9 @@ void playCard(Player *p)
     printf("You played %s in lane %d.\n", c.name, lane + 1);
 
     /* Sigils that trigger when the card is played */
-    if (c.sigil == SIG_MYSTERY) {
-        printf("Mystery: all your cards gain +1 health.\n");
-        mysteryBonus(p->board, LANES);
+    if (c.sigil == SIG_MORAL) {
+        printf("Moral: all your cards gain +1 health.\n");
+        moralBonus(p->board, LANES);
     }
     if (c.sigil == SIG_RABBIT_HOLE) {
         printf("Rabbit Hole: a Squirrel is added to your hand.\n");

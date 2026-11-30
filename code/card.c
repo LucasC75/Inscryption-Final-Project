@@ -17,7 +17,7 @@ int   cardCount = 0;
 static const char *SIGIL_NAMES[SIG_COUNT] = {
     "None", "Fledgling", "Touch of Death", "Rabbit Hole", "Bees Within",
     "Unkillable", "Airborne", "Many Lives", "Worthy Sacrifice",
-    "Mighty Leap", "Waterborne", "Mystery"
+    "Mighty Leap", "Waterborne", "Moral"
 };
 
 /*============================ CARD CREATION ============================*/
@@ -158,9 +158,9 @@ int attacksDirectly(MCard attacker, MCard defender)
     return attacker.sigil == SIG_AIRBORNE && defender.sigil != SIG_MIGHTY_LEAP;
 }
 
-/* Mystery: every card on that side of the board gets +1 health.
-   Called right after a Mystery card is played (so it boosts itself too). */
-void mysteryBonus(MCard row[], int lanes)
+/* Moral: every card on that side of the board gets +1 health.
+   Called right after a Moral card is played (so it boosts itself too). */
+void moralBonus(MCard row[], int lanes)
 {
     for (int i = 0; i < lanes; i++)
         if (!isEmptySlot(row[i]))
