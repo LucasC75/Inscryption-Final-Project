@@ -1,83 +1,179 @@
-#include "player_card.h"
+/*
+ * card.c
+ * Everything about a single card:
+ *   - creating cards (loading them from card_definitions.txt, picking random ones)
+ *   - checking that a card is valid
+ *   - printing cards
+ *   - sigil (type-bonus) calculations used during battle
+ */
+#include "card.h"
 
-//==========================Card creation. Read from the .txt file and copy it into an array=======================
+/* Every card read from card_definitions.txt, and how many there are.
+   Other files use copies of these cards; this list is never changed. */
+MCard cardList[MAX_CARDS];
+int   cardCount = 0;
 
-int loadCards(const char *filename, Mcard cards[], int maxCards) {
+/* Sigil names, in the same order as the SIG_ numbers in card.h */
+static const char *SIGIL_NAMES[SIG_COUNT] = {
+    "None", "Fledgling", "Touch of Death", "Rabbit Hole", "Bees Within",
+    "Unkillable", "Airborne", "Many Lives", "Worthy Sacrifice",
+    "Mighty Leap", "Waterborne", "Mystery"
+};
+
+/*============================ CARD CREATION ============================*/
+
+/* Reads "Name, Health, Attack, Sigil, Cost" lines. Lines starting with # are
+   comments. Returns the number of cards loaded, or -1 if the file is missing. */
+int loadCards(const char *filename)
+{
     FILE *fp = fopen(filename, "r");
-    if (fp == NULL) {
-        printf("Error: could not open %s\n", filename);
-        return -1;
-    }
+    char line[128];
 
-     int count = 0;
-    while (count < maxCards &&
-           fscanf(fp, "%49s %d %d %d %d", cards[count].name,
-                  &cards[count].health, &cards[count].attack, &cards[count].sigil, &cards[count].requirement) == 5) {
-        count++;
+    if (fp == NULL)
+        return -1;
+
+    cardCount = 0;
+    while (cardCount < MAX_CARDS && fgets(line, sizeof line, fp)) {
+        MCard c;
+        int len;
+
+        /* Skip comment lines */
+        if (line[0] == '#')
+            continue;
+
+        /* Name is everything up to the first comma (it can contain spaces),
+           then four numbers. Lines that don't match (blank lines) are skipped. */
+        if (sscanf(line, " %31[^,],%d,%d,%d,%d",
+                   c.name, &c.health, &c.attack, &c.sigil, &c.cost) != 5)
+            continue;
+
+        /* Remove the spaces used to line up the columns in the file */
+        len = (int)strlen(c.name);
+        while (len > 0 && c.name[len - 1] == ' ')
+            c.name[--len] = '\0';
+
+        /* Only keep cards with sensible stats */
+        if (isValidCard(c))
+            cardList[cardCount++] = c;
+        else
+            printf("Skipping invalid card: %s\n", c.name);
     }
 
     fclose(fp);
-    return count;
+    return cardCount;
 }
-//When calling in main should look like this: 
-/*int main(void) {
-    Mcard cardList[MAX_CARDS];
-    int n = loadCards("card_definitions.txt", cardList, MAX_CARDS);
- 
-    if (n < 0) {
+
+/* Returns a fresh copy of the named card (an empty card if not found).
+   Used to create Squirrels, Bees and Unkillable cards returning to the hand. */
+MCard findCard(const char *name)
+{
+    MCard none = {"", 0, 0, 0, 0};
+    for (int i = 0; i < cardCount; i++)
+        if (strcmp(cardList[i].name, name) == 0)
+            return cardList[i];
+    return none;
+}
+
+/* Random card (never a Squirrel) costing minCost..maxCost blood.
+   Keeps picking until one fits, so at least one such card must exist. */
+MCard randomCard(int minCost, int maxCost)
+{
+    MCard c;
+    do {
+        c = cardList[rand() % cardCount];
+    } while (c.cost < minCost || c.cost > maxCost ||
+             strcmp(c.name, "Squirrel") == 0);
+    return c;
+}
+
+/*============================== VALIDATION =============================*/
+
+/* A card is valid if it has a name, is alive, has no negative stats,
+   uses a known sigil and costs 0 to 4 blood. */
+int isValidCard(MCard c)
+{
+    return c.name[0] != '\0' && c.health > 0 && c.attack >= 0 &&
+           c.sigil >= 0 && c.sigil < SIG_COUNT && c.cost >= 0 && c.cost <= 4;
+}
+
+/* Board lanes hold an MCard; a lane is empty when its card has no health. */
+int isEmptySlot(MCard c)
+{
+    return c.health <= 0;
+}
+
+/*=============================== DISPLAY ===============================*/
+
+/* Turns a sigil number into its name ("?" if the number is out of range). */
+const char *sigilName(int sigil)
+{
+    if (sigil < 0 || sigil >= SIG_COUNT)
+        return "?";
+    return SIGIL_NAMES[sigil];
+}
+
+/* Prints one card on a single line. */
+void printCard(MCard c)
+{
+    printf("%-14s ATK %d  HP %d  Blood %d  Sigil: %s\n",
+           c.name, c.attack, c.health, c.cost, sigilName(c.sigil));
+}
+
+/* Prints every card in the game (main menu option 3). */
+void printCardList(void)
+{
+    printf("------------------- CARD LIST -------------------\n");
+    for (int i = 0; i < cardCount; i++)
+        printCard(cardList[i]);
+    printf("-------------------------------------------------\n");
+}
+
+/*==================== SIGIL (TYPE-BONUS) CALCULATIONS ==================*/
+
+/* Worthy Sacrifice: blood a card gives when sacrificed (3 instead of 1). */
+int bloodValue(MCard c)
+{
+    return c.sigil == SIG_WORTHY_SACRIFICE ? 3 : 1;
+}
+
+/* Fledgling: +1 attack, +1 health, loses the sigil. Returns 1 if it grew.
+   Called at the start of each turn for every card on the board. */
+int growCard(MCard *c)
+{
+    if (isEmptySlot(*c) || c->sigil != SIG_FLEDGLING)
+        return 0;
+    c->attack++;
+    c->health++;
+    c->sigil = SIG_NONE;
+    return 1;
+}
+
+/* Does this attack skip the defender and hit the scale?
+   Yes if the lane is empty, the defender is Waterborne (submerged),
+   or the attacker is Airborne and the defender can't block it (Mighty Leap). */
+int attacksDirectly(MCard attacker, MCard defender)
+{
+    if (isEmptySlot(defender) || defender.sigil == SIG_WATERBORNE)
         return 1;
-    }
- --------------------------DISPLAY THE CARD LIST------------------------
-    for (int i = 0; i < n; i++) {
-        printf("Card name: %s \n
-                --------------------\n
-                Health: %d\n
-                Attack: %d\n
-                Sigil: %d\n
-                Requirement: %d\n",
-               cardList[i].name, cardList[i].health, cardList[i].attack, cardList[i].sigil, cardList[i].requirement);
-    }
- 
-    return 0;
-}*/
-
-//====================================================DISPLAY FUNCTIONS=========================================
-
-void displayScale(int score, int maxScore)
-{
-    if (score >  maxScore) score =  maxScore;
-    if (score < -maxScore) score = -maxScore;
-    int pos = BAR + score * BAR / maxScore;
-
-    printf("OPPONENT [");
-    for (int i = 0; i <= 2 * BAR; i++)
-        putchar(i == pos ? 'O' : i == BAR ? '|' : '-');
-    printf("] YOU (%+d)\n", score);
+    return attacker.sigil == SIG_AIRBORNE && defender.sigil != SIG_MIGHTY_LEAP;
 }
 
-void printBoard(Mcard *board[8])
+/* Mystery: every card on that side of the board gets +1 health.
+   Called right after a Mystery card is played (so it boosts itself too). */
+void mysteryBonus(MCard row[], int lanes)
 {
-    for (int r = 4; r >= 0; r -= 4) {                 /* top row first */
-        for (int line = 0; line < 8; line++) {
-            for (int i = r; i < r + 4; i++) {
-                Mcard *c = board[i];
-                char s[64] = "";
+    for (int i = 0; i < lanes; i++)
+        if (!isEmptySlot(row[i]))
+            row[i].health++;
+}
 
-                if (line == 0 || line == 7) {         /* top/bottom edge */
-                    printf("+%.*s+ ", W, "--------------------");
-                    continue;
-                }
-                if (line == 1)       snprintf(s, sizeof s, "%d", i + 1);
-                else if (!c)         { if (line == 3) snprintf(s, sizeof s, "  empty"); }
-                else if (line == 2)  snprintf(s, sizeof s, "%s", c->name);
-                else if (line == 3)  snprintf(s, sizeof s, "ATK %d", c->attack);
-                else if (line == 4)  snprintf(s, sizeof s, "HP  %d", c->health);
-                else if (line == 5)  snprintf(s, sizeof s, "SIG %d", c->sigil);
-                else if (line == 6)  snprintf(s, sizeof s, "REQ %d", c->requirement);
-
-                printf("|%-*.*s| ", W, W, s);
-            }
-            putchar('\n');
-        }
-    }
+/* Applies damage to the defender. Touch of Death kills in one hit.
+   Returns 1 if the defender died. */
+int damageCard(MCard attacker, MCard *defender)
+{
+    if (attacker.sigil == SIG_TOUCH_OF_DEATH)
+        defender->health = 0;
+    else
+        defender->health -= attacker.attack;
+    return defender->health <= 0;
 }
