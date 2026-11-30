@@ -248,6 +248,10 @@ void playCard(Player *p)
     p->board[lane] = removeFromHand(p, idx);
     printf("You played %s in lane %d.\n", c.name, lane + 1);
 
+    if (c.sigil == SIG_MYSTERY) {
+        printf("Mystery: all your cards gain +1 health.\n");
+        mysteryBonus(p->board, LANES);
+    }
     if (c.sigil == SIG_RABBIT_HOLE) {
         printf("Rabbit Hole: a Squirrel is added to your hand.\n");
         addToHand(p, findCard("Squirrel"));

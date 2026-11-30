@@ -21,7 +21,7 @@ enum {
     SIG_WORTHY_SACRIFICE, /* 8  counts as 3 blood                         */
     SIG_MIGHTY_LEAP,      /* 9  blocks Airborne attackers                 */
     SIG_WATERBORNE,       /* 10 attacks against it go to the scale        */
-    SIG_MYSTERY,          /* 11 no effect in this version                 */
+    SIG_MYSTERY,          /* 11 when played, +1 health to your cards      */
     SIG_COUNT
 };
 
@@ -67,5 +67,6 @@ int bloodValue(MCard c);
 int growCard(MCard *c);
 int attacksDirectly(MCard attacker, MCard defender);
 int damageCard(MCard attacker, MCard *defender);
+void mysteryBonus(MCard row[], int lanes);
 
 #endif

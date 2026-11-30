@@ -130,6 +130,14 @@ int attacksDirectly(MCard attacker, MCard defender)
     return attacker.sigil == SIG_AIRBORNE && defender.sigil != SIG_MIGHTY_LEAP;
 }
 
+/* Mystery: every card on that side of the board gets +1 health. */
+void mysteryBonus(MCard row[], int lanes)
+{
+    for (int i = 0; i < lanes; i++)
+        if (!isEmptySlot(row[i]))
+            row[i].health++;
+}
+
 /* Applies damage to the defender. Returns 1 if the defender died. */
 int damageCard(MCard attacker, MCard *defender)
 {
