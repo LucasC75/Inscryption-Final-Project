@@ -32,8 +32,8 @@ enum {
 
 typedef struct {
     char name[NAME_LEN];
-    int  health;          /* 0 or less = dead / empty lane       */
-    int  attack;          /* damage dealt each attack            */
+    int  health;          /* 0 or less => empty lane       */
+    int  attack;          
     int  sigil;           /* one of the SIG_ numbers above       */
     int  cost;            /* blood needed to play the card */
 } MCard;
